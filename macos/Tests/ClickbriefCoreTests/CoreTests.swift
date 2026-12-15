@@ -33,4 +33,11 @@ final class CoreTests: XCTestCase {
         let c = Core.comments(Data(#"{"comments":[{"n":1,"kind":"change","text":"a","status":"open"},{"n":2,"kind":"keep","text":"b","status":"done"}]}"#.utf8))
         XCTAssertEqual(c.map(\.n), [1])
     }
+
+    func testConnection() throws {
+        let mine = Core.settings(node: "/bin/node", engine: "/Applications/My \"App\"/clickbrief.js"); XCTAssertTrue(mine.contains("/Applications/My"))
+        XCTAssertTrue(Core.isConnected(Data(mine.utf8), node: "/bin/node", engine: "/Applications/My \"App\"/clickbrief.js"))
+        XCTAssertFalse(Core.isConnected(Data(mine.utf8), node: "/bin/node", engine: "/elsewhere/clickbrief.js"))
+        XCTAssertFalse(Core.isConnected(Data(#"{"mcpServers":{"other":{"type":"http","url":"https://a"}}}"#.utf8), node: "a", engine: "b")); XCTAssertFalse(Core.isConnected(Data("{".utf8), node: "a", engine: "b"))
+    }
 }

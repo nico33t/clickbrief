@@ -43,11 +43,15 @@ function onPreview(path, origin) {
   try { const u = new URL(origin + path); return u.origin === origin ? u : null; } catch { return null; }
 }
 
-export function createClickbrief({ target, out, lang, promptLang = lang ?? 'en', key = null, hosts = [] }) {
+export function createClickbrief({ target, out, lang, promptLang = lang ?? 'en', key = null, hosts = [], settle }) {
   const to = new URL(target); if (!['http:', 'https:'].includes(to.protocol)) throw new Error('The preview address must start with http:// or https://');
   const store = openStore(out, { target: to.origin, lang: promptLang }); const client = to.protocol === 'https:' ? https : http;
   const allowed = new Set(['localhost', '127.0.0.1', '[::1]', ...hosts]);
   const knownHost = (req) => { try { return allowed.has(new URL(`http://${req.headers.host}`).hostname); } catch { return false; } };
+  /** The computer Clickbrief runs on. Only from here can an agent take comments, and a comment be passed on to it. */
+  const isOwner = (req) => /^(?:::1|(?:::ffff:)?127\.\d+\.\d+\.\d+)$/.test(req.socket.remoteAddress ?? '');
+  let waiting = 0; let agent = null; let lastSeen = 0;
+  const present = () => (agent && (waiting > 0 || Date.now() - lastSeen < 15000 || store.list().some((c) => c.status === 'working')) ? agent : null);
   const admitted = (req) => !key || same(cookieOf(req.headers.cookie, COOKIE), key);
 
   /** Request headers as the preview expects them: its own host, origin and referer. */
@@ -70,13 +74,20 @@ export function createClickbrief({ target, out, lang, promptLang = lang ?? 'en',
     // A custom header cannot be sent by another site without permission, so other open tabs cannot read or write comments.
     if (req.headers['x-clickbrief'] !== '1') return send(403, { error: 'forbidden' });
     if (req.method === 'GET' && name === 'comments') return send(200, store.list());
+    if (req.method === 'GET' && name === 'state') return send(200, { agent: present(), owner: isOwner(req), comments: store.list() });
+    if (['wait', 'reply'].includes(name) && !isOwner(req)) return send(403, { error: 'only from the computer Clickbrief runs on' });
+    if (req.method === 'GET' && name === 'wait') {
+      agent = (url.searchParams.get('name') || 'agent').slice(0, 40); const end = Date.now() + Math.min(30000, Number(url.searchParams.get('ms')) || 0); waiting += 1;
+      try { for (;;) { if (res.destroyed) return; const got = store.take(agent, settle); if (got || Date.now() >= end) return send(200, got ?? { numbers: [] }); await new Promise((ok) => setTimeout(ok, 300)); } } finally { waiting -= 1; lastSeen = Date.now(); }
+    }
     if (req.method === 'GET' && name === 'prompt') return send(200, { prompt: store.prompt() });
     const one = /^comments(?:\/(\d+))?$/.exec(name);
-    if (one && ((req.method === 'POST' && !one[1]) || (req.method === 'PATCH' && one[1]))) {
+    if ((name === 'reply' && req.method === 'POST') || (one && ((req.method === 'POST' && !one[1]) || (req.method === 'PATCH' && one[1])))) {
       const parts = []; let length = 0;
       for await (const p of req) { length += p.length; if (length > 200_000) return send(413, { error: 'too long' }); parts.push(p); }
       try {
-        const input = JSON.parse(Buffer.concat(parts).toString() || '{}'); const c = one[1] ? store.update(Number(one[1]), input) : store.add(input);
+        const input = JSON.parse(Buffer.concat(parts).toString() || '{}'); const who = { owner: isOwner(req) };
+        if (!one) lastSeen = Date.now(); const c = !one ? store.reply(input.n, input) : one[1] ? store.update(Number(one[1]), input, who) : store.add(input, who);
         return c ? send(200, c) : send(404, { error: 'not found' });
       } catch (e) { if (e instanceof Invalid || e instanceof SyntaxError) return send(400, { error: e.message }); throw e; }
     }
@@ -131,5 +142,5 @@ export function createClickbrief({ target, out, lang, promptLang = lang ?? 'en',
       if (head.length) up.write(head); socket.pipe(up).pipe(socket);
     });
   });
-  server.store = store; return server;
+  server.store = store; server.origin = to.origin; return server;
 }

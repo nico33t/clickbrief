@@ -100,6 +100,21 @@ public enum Core {
         return plain.isEmpty ? name : plain
     }
 
+    /// Whether Claude Code starts exactly this copy of Clickbrief: an entry left by a moved app or another Node.js does not count.
+    public static func isConnected(_ settings: Data, node: String, engine: String) -> Bool {
+        struct Server: Decodable { let command: String?, args: [String]? }
+        struct File: Decodable { let mcpServers: [String: Server]? }
+        guard let s = (try? JSONDecoder().decode(File.self, from: settings))?.mcpServers?["clickbrief"] else { return false }
+        return s.command == node && s.args == [engine, "mcp"]
+    }
+
+    /// The same connection for other agents, in the form most of them read.
+    public static func settings(node: String, engine: String) -> String {
+        struct Server: Encodable { let command: String, args: [String] }
+        let e = JSONEncoder(); e.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        return (try? e.encode(["mcpServers": ["clickbrief": Server(command: node, args: [engine, "mcp"])]])).map { String(decoding: $0, as: UTF8.self) } ?? ""
+    }
+
     /// Chosen before, most recent first; the others keep their order.
     public static func sorted(_ all: [RunningPreview], recent: [String]) -> [RunningPreview] {
         let place = { (p: RunningPreview) in recent.firstIndex(of: mark(p)) ?? recent.count }
@@ -109,6 +124,6 @@ public enum Core {
 
     public static func comments(_ data: Data) -> [Comment] {
         struct File: Decodable { let comments: [Comment] }
-        return ((try? JSONDecoder().decode(File.self, from: data))?.comments ?? []).filter { $0.status == "open" }
+        return ((try? JSONDecoder().decode(File.self, from: data))?.comments ?? []).filter { !["done", "removed"].contains($0.status) }
     }
 }

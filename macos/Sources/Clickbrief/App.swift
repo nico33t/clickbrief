@@ -21,6 +21,8 @@ import SwiftUI
     #if DEBUG
     /// CLICKBRIEF_SHOTS=<folder>: the window saves a picture of itself every two seconds, to look at the design without screen recording.
     func applicationDidFinishLaunching(_ n: Notification) {
+        // CLICKBRIEF_CONNECT=1 with a temporary CLAUDE_CONFIG_DIR: presses "Connect" by itself, to try it without touching the real settings.
+        if ProcessInfo.processInfo.environment["CLICKBRIEF_CONNECT"] != nil { Task { try? await Task.sleep(for: .seconds(2)); self.model?.connect(true) } }
         guard let dir = ProcessInfo.processInfo.environment["CLICKBRIEF_SHOTS"] else { return }
         Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in MainActor.assumeIsolated {
             guard let v = NSApp.windows.first(where: \.isVisible)?.contentView, let r = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return }
@@ -32,6 +34,7 @@ import SwiftUI
 
 extension Color {
     static let red1 = Color(red: 0.82, green: 0.24, blue: 0.11)
+    static let green1 = Color(red: 0.13, green: 0.58, blue: 0.33)
     static let tile = Color(nsColor: .controlBackgroundColor)
 }
 
@@ -76,6 +79,7 @@ struct Chooser: View {
             } else {
                 ScrollView { LazyVStack(spacing: 6) { ForEach(model.previews) { p in Row(preview: p) { model.choose(p) } } }.padding(.horizontal, 16).padding(.bottom, 12) }.frame(maxHeight: .infinity)
             }
+            Agent().padding(.horizontal, 16).padding(.bottom, 12)
             Divider()
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
@@ -147,6 +151,7 @@ struct Session: View {
                     } else { Text(T.noNetwork).font(.system(size: 13)).foregroundStyle(Color.red1) }
                 }
             }.padding(14).background(Color.tile, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            Agent()
         }.padding(.horizontal, 20)
         if model.comments.isEmpty {
             VStack(spacing: 6) { Text(T.empty).font(.system(size: 15, weight: .semibold)); Text(T.emptyHint).font(.system(size: 13)).foregroundStyle(.secondary).multilineTextAlignment(.center) }.padding(.horizontal, 48).frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -154,7 +159,7 @@ struct Session: View {
             Text(T.count(model.comments.count)).font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary).padding(.horizontal, 24).padding(.top, 18).padding(.bottom, 6)
             ScrollView { LazyVStack(alignment: .leading, spacing: 12) { ForEach(model.comments) { c in HStack(alignment: .top, spacing: 10) {
                 Text("\(c.n)").font(.system(size: 12, weight: .bold)).monospacedDigit().foregroundStyle(.white).frame(minWidth: 24, minHeight: 24).background(c.kind == "keep" ? Color(red: 0.12, green: 0.46, blue: 0.29) : .red1, in: Capsule())
-                VStack(alignment: .leading, spacing: 1) { Text(T.kind(c.kind)).font(.system(size: 12)).foregroundStyle(.secondary); Text(c.text).font(.system(size: 14)).lineLimit(3).textSelection(.enabled) } } } }.padding(.horizontal, 24).padding(.bottom, 12).frame(maxWidth: .infinity, alignment: .leading) }.frame(maxHeight: .infinity)
+                VStack(alignment: .leading, spacing: 1) { Text([T.kind(c.kind), T.state(c.status)].compactMap { $0 }.joined(separator: " · ")).font(.system(size: 12)).foregroundStyle(.secondary); Text(c.text).font(.system(size: 14)).lineLimit(3).textSelection(.enabled) } } } }.padding(.horizontal, 24).padding(.bottom, 12).frame(maxWidth: .infinity, alignment: .leading) }.frame(maxHeight: .infinity)
         }
         Divider()
         HStack(spacing: 8) {
@@ -162,6 +167,28 @@ struct Session: View {
                 .buttonStyle(Press(fill: .red1, ink: .white)).disabled(model.comments.isEmpty).opacity(model.comments.isEmpty ? 0.4 : 1)
             Button { model.showFolder() } label: { Icon(name: "folder", size: 18) }.buttonStyle(Press(fill: Color.primary.opacity(0.08), ink: .primary)).help(T.folder).accessibilityLabel(T.folder)
         }.padding(16)
+    }
+}
+
+/// One click connects Claude Code; afterwards it only says what to write there.
+struct Agent: View {
+    @EnvironmentObject private var model: Model
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                Icon(name: model.connected ? "done" : "link", size: 18).foregroundStyle(model.connected ? Color.green1 : .primary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(model.connected ? T.connected : T.agent).font(.system(size: 14, weight: .semibold))
+                    Text(model.connected ? T.connectedHint : T.agentHint).font(.system(size: 13)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                if model.connecting { ProgressView().controlSize(.small) } else if !model.connected { Button(T.connect) { model.connect(true) }.buttonStyle(Press(fill: .red1, ink: .white)) }
+                Menu {
+                    Button(T.otherAgents) { model.copySettings() }
+                    if model.connected { Button(T.disconnect) { model.connect(false) } }
+                } label: { Icon(name: "more", size: 18) }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().accessibilityLabel(T.more)
+            }
+            if let p = model.connectProblem { Text(p).font(.system(size: 13)).foregroundStyle(Color.red1).textSelection(.enabled).fixedSize(horizontal: false, vertical: true) }
+        }.padding(14).background(Color.tile, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }
 

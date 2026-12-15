@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0 | 2026-12-15
+
+Comments reach the coding agent by themselves.
+
+- MCP server, `clickbrief mcp`: the agent gets each comment a few seconds after it is saved, works on it, and its answer appears on the page. No prompt to copy.
+- Mac app: one button connects Claude Code. From its menu you can disconnect it, or copy the settings for other agents.
+- For agents without MCP: `clickbrief wait`, `reply` and `list`.
+- The bar shows when an agent is listening or working. Each comment shows its state, what was changed, or a question to answer.
+- When the work is finished the page reloads by itself, unless something is being written or a dialog is open: then a button does it.
+- Comments written on another device wait until the person at the computer sends them to the agent.
+
 ## 0.2.1 | 2026-12-15
 
 - Fixed: in Safari the bar was missing on previews that install a service worker, because Safari asks for those pages in a different way.

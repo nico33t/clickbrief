@@ -26,6 +26,17 @@ enum T {
     static let stopped = w("Clickbrief si è fermato.", "Clickbrief stopped.")
     static let badAddress = w("Non sembra un indirizzo. Esempio: localhost:3000", "That does not look like an address. Example: localhost:3000")
     static let noNode = w("Manca Node.js 20 o più recente. Installalo da nodejs.org, poi riprova.", "Node.js 20 or later is missing. Install it from nodejs.org, then try again.")
+    static let agent = w("Claude Code", "Claude Code")
+    static let agentHint = w("Riceve i commenti da solo, senza copiare il prompt.", "Gets the comments by itself, no prompt to copy.")
+    static let connect = w("Collega", "Connect")
+    static let connected = w("Claude Code è collegato", "Claude Code is connected")
+    static let connectedHint = w("In una sessione nuova del progetto scrivi: segui i commenti di Clickbrief", "In a new session in the project write: follow the Clickbrief comments")
+    static let disconnect = w("Scollega Claude Code", "Disconnect Claude Code")
+    static let otherAgents = w("Copia la configurazione per altri agenti", "Copy the settings for other agents")
+    static let more = w("Altre opzioni", "More options")
+    static let noClaude = w("Claude Code non è installato su questo Mac. Dal menu qui accanto puoi copiare la configurazione per un altro agente.", "Claude Code is not installed on this Mac. From the menu here you can copy the settings for another agent.")
+    static let notConnected = w("Collegamento non riuscito. Riprova.", "Could not connect. Try again.")
+    static func state(_ s: String) -> String? { ["working": w("ci sta lavorando", "being worked on"), "asked": w("aspetta una risposta", "waiting for an answer")][s] }
     static func count(_ n: Int) -> String { italian ? (n == 1 ? "1 commento aperto" : "\(n) commenti aperti") : (n == 1 ? "1 open comment" : "\(n) open comments") }
     static func kind(_ k: String) -> String { ["change": w("Modifica", "Change"), "problem": w("Problema", "Problem"), "question": w("Domanda", "Question"), "keep": w("Da tenere", "Keep")][k] ?? k }
 }

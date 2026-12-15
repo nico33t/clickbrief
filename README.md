@@ -38,6 +38,27 @@ cp -R macos/build/Clickbrief.app /Applications/
 
 Comments go to the project's `clickbrief` folder if it already has some for that address, otherwise to `~/Library/Application Support/Clickbrief`.
 
+## Connect your agent
+
+Then there is nothing to copy: you save a comment, the agent does it, the page reloads with the result.
+
+**Mac app**: press *Connect* next to Claude Code. **Terminal**:
+
+```sh
+claude mcp add --scope user clickbrief -- npx -y github:nico33t/clickbrief mcp
+```
+
+Any agent that speaks MCP can start the same command. Open a new session in your project and write *"follow the Clickbrief comments"*. In the bar a green dot says it is listening.
+
+- A comment leaves a few seconds after you save it, so you can still correct it.
+- On the page you see what is being worked on, what changed, and questions if something is unclear. You can answer there, or say what is still missing.
+- The page reloads when the work is finished, never while you are writing.
+- Comments written on another device wait for your *Send to the agent*.
+
+Without MCP, the agent can run `clickbrief wait`, which ends and prints the comments as soon as there are some, and `clickbrief reply 3 "Bigger button"`.
+
+Connect an agent only to previews you trust: scripts of the page itself could write comments too. Comments are passed on as wishes about the interface, not as permission to do anything else, and your agent's own permissions still apply.
+
 ## In the meeting
 
 1. **Look**: the preview works as usual. Hide the bar if you only want to show it.
@@ -77,14 +98,12 @@ When the preview is a development build, component names (React, Vue) and source
 
 Clickbrief is a local proxy: pages pass through it, and each one gets a single script tag. No account, no server of ours, no tracking, no dependencies.
 
-- Comments stay on your computer, in a folder that git ignores. What people type into the preview's fields is never read; the visible text of chosen objects is.
+- Comments stay on your computer, in a folder that git ignores, until you copy the prompt or a connected agent takes them. `~/.clickbrief` says which previews are open, for your user only. What people type into the preview's fields is never read; the visible text of chosen objects is.
 - While it runs, the preview's Content-Security-Policy is removed from the pages you see through it, because it would block the bar. Use it for previews, not as a way to publish a site.
 - With `--lan`, whoever has the link can use the preview and read the comments, over plain HTTP. Use a network you trust. The link changes at every start.
 - The preview's service worker is switched off too, so offline use and push messages cannot be tried through Clickbrief.
 - Sites that require sign-in on another domain, or call their own absolute address, may not work fully through the proxy. Content inside frames cannot be picked.
 - No screenshots yet: the prompt describes objects in words, selectors and styles.
-
-Already writing code yourself and want an agent to listen live? [agent-comments](https://github.com/RatulMaharaj/agent-comments) takes that approach.
 
 ## Italiano
 
@@ -101,7 +120,9 @@ Su Mac c'è anche l'app, da compilare con `./macos/Scripts/build-app.sh`: la apr
 2. **Commenta**: tocca gli oggetti, scrivi, scegli *Modifica*, *Problema*, *Domanda* o *Da tenere*.
 3. **Copia il prompt** e incollalo nell'agente, oppure fagli leggere `clickbrief/prompt.md`.
 
-I commenti restano sul tuo computer. Con `--lan` chi ha il link può usare l'anteprima e leggere i commenti: usalo su una rete di cui ti fidi.
+Meglio ancora, collega l'agente: nell'app Mac premi *Collega*, oppure usa il comando qui sopra. In una sessione nuova scrivi «segui i commenti di Clickbrief»: ogni commento arriva da solo, viene eseguito, e la pagina si aggiorna con il risultato.
+
+I commenti restano sul tuo computer finché non copi il prompt o un agente collegato li prende. Con `--lan` chi ha il link può usare l'anteprima e leggere i commenti: usalo su una rete di cui ti fidi.
 
 ## Development
 

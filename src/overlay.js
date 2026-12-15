@@ -8,12 +8,12 @@ function start() {
   const T = IT ? {
     look: 'Guarda', comment: 'Commenta', list: 'Commenti', copy: 'Copia il prompt', hide: 'Nascondi', show: 'Mostra Clickbrief', move: 'Sposta la barra', hint: 'Tocca un oggetto. Toccane altri per unirli allo stesso commento.', more: 'Puoi toccare altri oggetti per aggiungerli.',
     place: 'Che cosa vorresti cambiare?', save: 'Aggiungi', cancel: 'Annulla', wider: 'Allarga al contenitore', drop: 'Togli', copied: 'Prompt copiato.', nothing: 'Nessun commento aperto da copiare.', saved: (n) => `Commento ${n} salvato.`, removed: (n) => `Commento ${n} tolto.`, undo: 'Ripristina', write: 'Scrivi che cosa vuoi cambiare.', offline: 'Clickbrief non risponde. Controlla che sia ancora avviato nel terminale.',
-    empty: 'Ancora nessun commento', emptyHint: 'Scegli «Commenta» e tocca la prima cosa da cambiare.', here: 'In questa pagina', other: 'Altre pagine', done: 'Segna come fatto', reopen: 'Riapri', remove: 'Togli', edit: 'Modifica il testo', close: 'Chiudi', download: 'Scarica', lost: 'Oggetto non visibile ora', objects: (n) => (n === 1 ? '1 oggetto' : `${n} oggetti`), doneTag: 'Fatto',
+    empty: 'Ancora nessun commento', emptyHint: 'Scegli «Commenta» e tocca la prima cosa da cambiare.', here: 'In questa pagina', other: 'Altre pagine', done: 'Segna come fatto', reopen: 'Riapri', remove: 'Togli', edit: 'Modifica il testo', close: 'Chiudi', download: 'Scarica', lost: 'Oggetto non visibile ora', objects: (n) => (n === 1 ? '1 oggetto' : `${n} oggetti`), working: (a) => `${a} ci sta lavorando`, asked: 'Ti chiede', answered: 'Fatto', held: 'Scritto da un altro dispositivo: l’agente non lo riceve finché non lo invii.', heldThere: 'Aspetta l’ok dal computer.', send: 'Invia all’agente', reply: 'Rispondi', again: 'Che cosa manca ancora?', answerHere: 'Scrivi la risposta', sent: (n, a) => `Commento ${n} inviato a ${a}.`, on: (a) => `${a} è in ascolto: riceve i commenti appena li salvi`, listening: 'In ascolto', busy: 'Al lavoro', finished: (n, t) => `${n} fatto: ${t}`, asks: (n, t) => `${n}: ${t}`, reload: 'Aggiorna', open: 'Apri', copyShort: 'Copia il prompt',
     kinds: { change: 'Modifica', problem: 'Problema', question: 'Domanda', keep: 'Da tenere' },
   } : {
     look: 'Look', comment: 'Comment', list: 'Comments', copy: 'Copy prompt', hide: 'Hide', show: 'Show Clickbrief', move: 'Move the bar', hint: 'Tap an object. Tap more to join them in one comment.', more: 'Tap other objects to add them.',
     place: 'What would you like to change?', save: 'Add', cancel: 'Cancel', wider: 'Widen to container', drop: 'Remove', copied: 'Prompt copied.', nothing: 'No open comments to copy.', saved: (n) => `Comment ${n} saved.`, removed: (n) => `Comment ${n} removed.`, undo: 'Undo', write: 'Write what you would like to change.', offline: 'Clickbrief does not answer. Check that it is still running in the terminal.',
-    empty: 'No comments yet', emptyHint: 'Choose “Comment” and tap the first thing to change.', here: 'On this page', other: 'Other pages', done: 'Mark as done', reopen: 'Reopen', remove: 'Remove', edit: 'Edit text', close: 'Close', download: 'Download', lost: 'Object not visible right now', objects: (n) => (n === 1 ? '1 object' : `${n} objects`), doneTag: 'Done',
+    empty: 'No comments yet', emptyHint: 'Choose “Comment” and tap the first thing to change.', here: 'On this page', other: 'Other pages', done: 'Mark as done', reopen: 'Reopen', remove: 'Remove', edit: 'Edit text', close: 'Close', download: 'Download', lost: 'Object not visible right now', objects: (n) => (n === 1 ? '1 object' : `${n} objects`), working: (a) => `${a} is working on it`, asked: 'Asks you', answered: 'Done', held: 'Written on another device: the agent does not get it until you send it.', heldThere: 'Waiting for the go-ahead on the computer.', send: 'Send to the agent', reply: 'Answer', again: 'What is still missing?', answerHere: 'Write your answer', sent: (n, a) => `Comment ${n} sent to ${a}.`, on: (a) => `${a} is listening: it gets comments as soon as you save them`, listening: 'Listening', busy: 'Working', finished: (n, t) => `${n} done: ${t}`, asks: (n, t) => `${n}: ${t}`, reload: 'Reload', open: 'Open', copyShort: 'Copy prompt',
     kinds: { change: 'Change', problem: 'Problem', question: 'Question', keep: 'Keep' },
   };
 
@@ -85,7 +85,7 @@ function start() {
   const short = (o) => (o.text || o.name || o.tag).slice(0, 34);
 
   // ---------------------------------------------------------------- state and layer
-  let comments = []; let choosing = false; let chosen = []; let hovered = null; let composer = null; let listOpen = false; let known = new Map();
+  let comments = []; let agent = null; let owner = true; let choosing = false; let chosen = []; let hovered = null; let composer = null; let listOpen = false; let known = new Map();
   const host = document.createElement('clickbrief-layer'); host.setAttribute('popover', 'manual'); const root = host.attachShadow({ mode: 'open' });
   root.append(h('style', {}, STYLE));
   const boxes = h('div', { class: 'boxes' }); const pins = h('div', { class: 'pins' }); const panel = h('aside', { class: 'panel', 'aria-label': T.list, hidden: true }); const toast = h('div', { class: 'toast', role: 'status' });
@@ -94,7 +94,9 @@ function start() {
   const modes = [['look', 'pointer', false], ['comment', 'comment', true]].map(([k, ic, v]) => h('button', { type: 'button', 'aria-pressed': String(!v), onclick: () => choose(v) }, icon(ic), h('span', {}, T[k])));
   const listButton = h('button', { type: 'button', class: 'plain', 'aria-expanded': 'false', 'aria-label': T.list, title: T.list, onclick: () => toggleList() }, icon('list'), total);
   const grip = h('span', { class: 'grip', title: T.move, 'aria-hidden': 'true' }, icon('grip'));
-  const bar = h('div', { class: 'bar', role: 'toolbar', 'aria-label': 'Clickbrief' }, grip, h('div', { class: 'modes' }, modes), listButton, h('button', { type: 'button', class: 'go', onclick: guard(copyPrompt) }, icon('copy'), h('span', {}, T.copy)), iconButton('hide', `${T.hide} (Alt+H)`, () => hide(true)));
+  const live = h('button', { type: 'button', class: 'live', hidden: true, onclick: () => toggleList() }, h('i'), h('span'));
+  const copy = h('button', { type: 'button', class: 'go', 'aria-label': T.copy, title: T.copy, onclick: guard(copyPrompt) }, icon('copy'), h('span', {}, T.copy));
+  const bar = h('div', { class: 'bar', role: 'toolbar', 'aria-label': 'Clickbrief' }, grip, h('div', { class: 'modes' }, modes), listButton, live, copy, iconButton('hide', `${T.hide} (Alt+H)`, () => hide(true)));
   const dot = h('button', { type: 'button', class: 'dot', hidden: true, 'aria-label': T.show, title: `${T.show} (Alt+H)`, onclick: () => hide(false) }, icon('comment'));
   root.append(boxes, pins, panel, bar, dot, toast);
 
@@ -109,7 +111,7 @@ function start() {
   }
   document.addEventListener('toggle', (e) => { if (e.target !== host && e.newState === 'open' && !composer && host.isConnected) { host.hidePopover(); host.showPopover(); } }, true);
 
-  let toastTimer; function say(words, { bad = false, action } = {}) { clearTimeout(toastTimer); toast.replaceChildren(h('span', {}, words), ...(action ? [h('button', { type: 'button', onclick: () => { toast.classList.remove('on'); action.run(); } }, action.label)] : [])); toast.className = `toast on ${bad ? 'bad' : ''}`; toastTimer = setTimeout(() => toast.classList.remove('on'), action || bad ? 6500 : 3000); }
+  let toastTimer; function say(words, { bad = false, long = false, action } = {}) { clearTimeout(toastTimer); toast.replaceChildren(h('span', {}, words), ...(action ? [h('button', { type: 'button', onclick: () => { toast.classList.remove('on'); action.run(); } }, action.label)] : [])); toast.className = `toast on ${bad ? 'bad' : ''}`; toastTimer = setTimeout(() => toast.classList.remove('on'), action ? 20000 : bad || long ? 8000 : 3000); }
   function hide(v) { if (v) { choose(false); toggleList(false); } bar.hidden = pins.hidden = v; dot.hidden = !v; try { sessionStorage.setItem('clickbrief-hidden', v ? '1' : ''); } catch { /* only for this page then */ } }
   function choose(v) { choosing = v; if (!v) { closeComposer(); hovered = null; } modes.forEach((b, i) => b.setAttribute('aria-pressed', String(Boolean(i) === v))); document.documentElement.toggleAttribute('data-clickbrief-choosing', v); if (v) { toggleList(false); if (!comments.length) say(T.hint); } }
   function toggleList(v = !listOpen) { listOpen = v; panel.hidden = !v; listButton.setAttribute('aria-expanded', String(v)); if (v) { closeComposer(); drawList(); panel.querySelector('button')?.focus({ preventScroll: true }); } }
@@ -147,7 +149,7 @@ function start() {
       const button = form.querySelector('.save'); button.disabled = true;
       try {
         const c = await call('POST', 'comments', { text: fieldEl.value, kind, page: { path: here(), title: document.title }, objects: chosen.map((x) => x.about), window: { width: innerWidth, height: innerHeight, dark: darkPage() } });
-        known.set(c.n, chosen.map((x) => x.el)); closeComposer(); comments.push(c); draw(); say(T.saved(c.n));
+        known.set(c.n, chosen.map((x) => x.el)); closeComposer(); comments.push(c); draw(); say(agent && owner ? T.sent(c.n, agent) : T.saved(c.n));
       } finally { button.disabled = false; }
     }) }, chips, fieldEl, h('div', { class: 'kinds', role: 'group' }, kinds), h('div', { class: 'ends' }, h('small', {}, T.more), h('button', { type: 'button', class: 'quiet', onclick: () => closeComposer() }, T.cancel), h('button', { type: 'submit', class: 'save' }, T.save)));
     composer = { form, field: fieldEl, chips }; toast.classList.remove('on'); root.append(form); dragging(chips, form, () => { if (composer) { composer.moved = true; fieldEl.focus({ preventScroll: true }); } }); fieldEl.focus({ preventScroll: true });
@@ -173,8 +175,9 @@ function start() {
 
   // ---------------------------------------------------------------- pins and list
   function draw() {
-    const open = comments.filter((c) => c.status === 'open'); total.textContent = open.length || ''; total.hidden = !open.length;
-    pins.replaceChildren(...open.filter((c) => c.page.path === here()).map((c) => { const p = h('button', { type: 'button', class: `pin ${c.kind}`, 'aria-label': `${c.n}. ${T.kinds[c.kind]}: ${c.text}`, title: c.text, onclick: () => { toggleList(true); focusItem(c.n); } }, String(c.n)); p.comment = c; return p; }));
+    const open = comments.filter((c) => c.status !== 'done'); total.textContent = open.length || ''; total.hidden = !open.length;
+    pins.replaceChildren(...open.filter((c) => c.page.path === here()).map((c) => { const p = h('button', { type: 'button', class: `pin ${c.kind} ${c.status}`, 'aria-label': `${c.n}. ${T.kinds[c.kind]}: ${c.text}`, title: c.text, onclick: () => { toggleList(true); focusItem(c.n); } }, String(c.n)); p.comment = c; return p; }));
+    const busy = comments.some((c) => c.status === 'working'); live.hidden = !agent; live.classList.toggle('busy', busy); live.lastChild.textContent = busy ? T.busy : T.listening; live.title = agent ? (busy ? T.working(agent) : T.on(agent)) : ''; copy.classList.toggle('small', Boolean(agent));
     if (listOpen) drawList();
   }
   const focusItem = (n) => { const li = panel.querySelector(`[data-n="${n}"]`); li?.scrollIntoView({ block: 'nearest' }); li?.classList.add('flash'); setTimeout(() => li?.classList.remove('flash'), 900); };
@@ -182,8 +185,13 @@ function start() {
   function item(c) {
     const words = h('p', { class: 'words' }, c.text); const away = c.page.path !== here();
     const editing = () => { const f = h('textarea', { rows: 3, value: c.text, 'aria-label': T.edit, onkeydown: (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) f.blur(); }, onblur: guard(async () => { const v = f.value.trim(); f.replaceWith(words); if (v && v !== c.text) await change(c, { text: v }); }) }); words.replaceWith(f); f.focus(); };
-    return h('li', { 'data-n': c.n, class: c.status }, h('button', { type: 'button', class: `pin static ${c.kind}`, 'aria-label': `${c.n}`, onclick: () => go(c) }, String(c.n)), h('div', { class: 'what' }, h('small', {}, `${T.kinds[c.kind]} · ${short(c.objects[0])}${c.objects.length > 1 ? ` · ${T.objects(c.objects.length)}` : ''}`), words, away && h('small', { class: 'where' }, c.page.title || c.page.path)),
-      h('div', { class: 'acts' }, iconButton('tick', c.status === 'done' ? T.reopen : T.done, guard(() => change(c, { status: c.status === 'done' ? 'open' : 'done' })), { 'aria-pressed': String(c.status === 'done') }), iconButton('comment', T.edit, editing), iconButton('trash', T.remove, guard(async () => { const before = c.status; await change(c, { status: 'removed' }); say(T.removed(c.n), { action: { label: T.undo, run: guard(async () => { await change(c, { status: before }); comments = [...comments, c].sort((a, b) => a.n - b.n); draw(); }) } }); }))));
+    /** An answer, or what is still missing: added under the comment, which then goes back to the agent. */
+    const more = (hint) => { const f = h('textarea', { rows: 3, placeholder: hint, 'aria-label': hint, onkeydown: (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) f.blur(); if (e.key === 'Escape') { e.stopPropagation(); f.value = ''; f.blur(); } }, onblur: guard(async () => { const v = f.value.trim(); f.remove(); if (v) await change(c, { text: `${c.text}\n\n${v}` }); }) }); words.after(f); f.focus(); };
+    const state = c.sent === false && c.status === 'open' ? h('div', { class: 'state held' }, owner ? T.held : T.heldThere, owner && agent && h('button', { type: 'button', class: 'save', onclick: guard(() => change(c, { status: 'open' })) }, T.send))
+      : c.status === 'working' ? h('div', { class: 'state working' }, h('i'), T.working(c.by || 'Agent'))
+      : c.note && ['asked', 'done'].includes(c.status) ? h('div', { class: `state ${c.status}` }, h('span', {}, h('b', {}, `${c.status === 'asked' ? T.asked : T.answered}: `), c.note.text), c.status === 'asked' && h('button', { type: 'button', class: 'save', onclick: () => more(T.answerHere) }, T.reply)) : null;
+    return h('li', { 'data-n': c.n, class: c.status }, h('button', { type: 'button', class: `pin static ${c.kind}`, 'aria-label': `${c.n}`, onclick: () => go(c) }, String(c.n)), h('div', { class: 'what' }, h('small', {}, `${T.kinds[c.kind]} · ${short(c.objects[0])}${c.objects.length > 1 ? ` · ${T.objects(c.objects.length)}` : ''}`), words, away && h('small', { class: 'where' }, c.page.title || c.page.path), state),
+      h('div', { class: 'acts' }, iconButton('tick', c.status === 'done' ? T.reopen : T.done, c.status === 'done' && c.note ? () => more(T.again) : guard(() => change(c, { status: c.status === 'done' ? 'open' : 'done' })), { 'aria-pressed': String(c.status === 'done') }), iconButton('comment', T.edit, editing), iconButton('trash', T.remove, guard(async () => { const before = c.status; await change(c, { status: 'removed' }); say(T.removed(c.n), { action: { label: T.undo, run: guard(async () => { await change(c, { status: before }); comments = [...comments, c].sort((a, b) => a.n - b.n); draw(); }) } }); }))));
   }
   function go(c) { if (c.page.path !== here()) { let to; try { to = new URL(c.page.path, location.origin); } catch { /* not a path */ } if (to?.origin !== location.origin) return say(T.lost); try { sessionStorage.setItem('clickbrief-go', c.n); } catch { /* opens the page only */ } location.assign(to); return; } const el = elementsOf(c).find((e) => e && seen(e)); if (!el) return say(T.lost); el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); const b = h('div', { class: 'box chosen' }); boxes.append(b); flashes.push({ el, box: b, until: performance.now() + 1800 }); }
   function drawList() {
@@ -192,7 +200,7 @@ function start() {
     panel.replaceChildren(h('header', {}, h('h2', {}, T.list), iconButton('download', T.download, guard(downloadPrompt)), iconButton('close', T.close, () => toggleList(false))), ...(comments.length ? [group(T.here, mine), group(T.other, rest)].filter(Boolean).flat() : [h('div', { class: 'empty' }, h('b', {}, T.empty), h('p', {}, T.emptyHint), h('button', { type: 'button', class: 'save', onclick: () => choose(true) }, T.comment))]));
   }
   async function copyPrompt() {
-    const { prompt } = await call('GET', 'prompt'); if (!comments.some((c) => c.status === 'open')) return say(T.nothing);
+    const { prompt } = await call('GET', 'prompt'); if (!comments.some((c) => c.status !== 'done')) return say(T.nothing);
     // The clipboard API needs HTTPS or localhost; on a tablet over the local network the old way still works.
     try { await navigator.clipboard.writeText(prompt); } catch { const t = h('textarea', { class: 'ghost', readonly: true, value: prompt }); root.append(t); t.focus(); t.setSelectionRange(0, prompt.length); const ok = document.execCommand('copy'); t.remove(); if (!ok) return downloadPrompt(); }
     say(T.copied);
@@ -220,7 +228,23 @@ function start() {
     requestAnimationFrame(follow);
   }
   /** Comments written on another device appear here too. */
-  async function refresh() { const next = await call('GET', 'comments'); if (JSON.stringify(next) === JSON.stringify(comments.map(({ tried, ...c }) => c)) || root.activeElement?.localName === 'textarea') return; comments = next; draw(); }
+  let fresh = [];
+  async function refresh() {
+    const s = await call('GET', 'state'); if (root.activeElement?.localName === 'textarea') return;
+    const changed = s.agent !== agent || JSON.stringify(s.comments) !== JSON.stringify(comments.map(({ tried, ...c }) => c)); const before = new Map(comments.map((c) => [c.n, c.status]));
+    ({ agent, owner } = s); if (changed) { comments = s.comments; draw(); }
+    const turned = (status) => s.comments.filter((c) => c.status === status && c.note && before.has(c.n) && before.get(c.n) !== status);
+    const [question] = turned('asked'); if (question) say(T.asks(question.n, question.note.text), { action: { label: T.open, run: () => { toggleList(true); focusItem(question.n); } } });
+    fresh.push(...turned('done')); if (fresh.length && !s.comments.some((c) => c.status === 'working')) renew();
+  }
+  /** The work is finished: show it. Never over something the person is writing or a window they have open: then it is one tap away. */
+  const typed = new Set(); document.addEventListener('input', (e) => { if (e.target !== host && e.target.nodeType === 1) typed.add(e.target); }, true); document.addEventListener('submit', () => typed.clear(), true);
+  const inUse = () => composer || [...typed].some((e) => e.isConnected && (e.isContentEditable || e.value)) || document.querySelector('dialog:modal');
+  function renew() {
+    const words = fresh.map((c) => T.finished(c.n, c.note.text)).join(' '); fresh = [];
+    const reload = () => { try { sessionStorage.setItem('clickbrief-news', words); } catch { /* the list says it too */ } location.reload(); };
+    if (inUse()) say(words, { action: { label: T.reload, run: reload } }); else reload();
+  }
 
   // ---------------------------------------------------------------- moving the bar
   const keepIn = (el, x, y) => { el.style.cssText = `left:${Math.max(8, Math.min(innerWidth - el.offsetWidth - 8, x))}px;top:${Math.max(8, Math.min(innerHeight - el.offsetHeight - 8, y))}px;bottom:auto;translate:none`; };
@@ -237,7 +261,7 @@ function start() {
 
   settle(); try { const at = JSON.parse(sessionStorage.getItem('clickbrief-bar') ?? 'null'); if (at) keepIn(bar, ...at); if (sessionStorage.getItem('clickbrief-hidden')) hide(true); } catch { /* default place */ }
   requestAnimationFrame(follow);
-  guard(async () => { comments = await call('GET', 'comments'); draw(); let n; try { n = Number(sessionStorage.getItem('clickbrief-go')); sessionStorage.removeItem('clickbrief-go'); } catch { /* no target */ } const c = n && comments.find((x) => x.n === n); if (c) setTimeout(() => go(c), 700); })();
+  guard(async () => { ({ comments, agent, owner } = await call('GET', 'state')); draw(); try { const news = sessionStorage.getItem('clickbrief-news'); sessionStorage.removeItem('clickbrief-news'); if (news) say(news, { long: true }); } catch { /* nothing to tell */ } let n; try { n = Number(sessionStorage.getItem('clickbrief-go')); sessionStorage.removeItem('clickbrief-go'); } catch { /* no target */ } const c = n && comments.find((x) => x.n === n); if (c) setTimeout(() => go(c), 700); })();
 }
 
 const STYLE = `
@@ -254,6 +278,9 @@ svg { width: 20px; height: 20px; stroke-width: 1.7; flex: none; display: block; 
 .bar .icon { width: 42px; padding: 0; } .bar :focus-visible { outline-color: #fff; } .grip { cursor: grab; touch-action: none; width: 22px; height: 42px; display: grid; place-items: center; color: #9a9da6; } .grip:active { cursor: grabbing; } .grip svg { width: 17px; }
 .modes { display: flex; padding: 0; gap: 2px; } .modes button[aria-pressed="true"] { background: rgb(255 255 255 / .16); } .modes button:last-child[aria-pressed="true"] { background: var(--mark); color: var(--on-mark); }
 .count { min-width: 21px; height: 21px; padding: 0 6px; border-radius: 99px; background: #fff; color: var(--ink); font-size: 12.5px; line-height: 21px; font-weight: 700; font-variant-numeric: tabular-nums; } .bar .go { background: #fff; color: var(--ink); margin-left: 4px; } .bar .go:hover { background: #e7e8ec; }
+.bar .live i, .state i { width: 9px; height: 9px; border-radius: 50%; background: #34c26e; flex: none; } .bar .live.busy i, .state i { background: #f5b83d; animation: beat 1.3s ease-in-out infinite; } .bar .go.small { width: 42px; padding: 0; background: none; color: inherit; margin: 0; } .bar .go.small span { display: none; } .bar .go.small:hover { background: rgb(255 255 255 / .1); }
+@keyframes beat { 50% { opacity: .35; transform: scale(.8); } } @media (prefers-reduced-motion: reduce) { .live.busy i, .state i, .pin.working { animation: none !important; } }
+.state { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 6px; padding: 8px 11px; border-radius: 12px; background: var(--wash); font-size: 14px; overflow-wrap: anywhere; } .state.done { background: #e6f5eb; color: #14532c; } .state.asked { background: #fdf1d6; color: #5e4100; } .state .save { margin-left: auto; min-height: 34px; } .pin.working:not(.static) { animation: wait 1.8s ease-in-out infinite; } @keyframes wait { 50% { opacity: .45; } }
 .dot { position: absolute; right: 14px; bottom: max(14px, env(safe-area-inset-bottom)); width: 44px; height: 44px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; opacity: .5; transition: opacity .15s; } .dot:is(:hover, :focus-visible) { opacity: 1; }
 .box { position: absolute; left: 0; top: 0; border-radius: 7px; border: 2px solid var(--mark); box-shadow: 0 0 0 1px rgb(255 255 255 / .85), inset 0 0 0 1px rgb(255 255 255 / .6); } .box.hover { border-style: dashed; border-width: 1.5px; } .box.chosen { background: rgb(207 58 27 / .09); }
 .box span { position: absolute; left: -2px; bottom: calc(100% + 4px); max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 8px; border-radius: 6px; background: var(--mark); color: var(--on-mark); font-size: 12px; font-weight: 600; } .box.high span { bottom: auto; top: calc(100% + 4px); }

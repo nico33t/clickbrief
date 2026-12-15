@@ -9,6 +9,17 @@ enum Shell {
         guard (try? p.run()) != nil else { return "" }
         let data = out.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit(); return String(decoding: data, as: UTF8.self)
     }
+    /// Runs a tool and tells whether it worked, with what it said.
+    static func run(_ tool: String, _ arguments: [String], path: String) -> (ok: Bool, words: String) {
+        let p = Process(), out = Pipe(); p.executableURL = URL(fileURLWithPath: tool); p.arguments = arguments; p.standardOutput = out; p.standardError = out; p.standardInput = FileHandle.nullDevice
+        p.currentDirectoryURL = FileManager.default.homeDirectoryForCurrentUser; p.environment = ProcessInfo.processInfo.environment.merging(["PATH": path]) { $1 }
+        do { try p.run() } catch { return (false, error.localizedDescription) }
+        let data = out.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit(); return (p.terminationStatus == 0, String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+    static func claude(near node: URL) -> String? {
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        return ["\(home)/.local/bin/claude", "\(home)/.claude/local/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude", node.deletingLastPathComponent().appending(path: "claude").path].first { FileManager.default.isExecutableFile(atPath: $0) }
+    }
     /// Apps opened from the Finder do not see the terminal's PATH, so look where Node.js is usually installed.
     static func node() -> URL? {
         let home = FileManager.default.homeDirectoryForCurrentUser; let nvm = home.appending(path: ".nvm/versions/node")
@@ -54,12 +65,39 @@ actor Scanner {
     @Published var comments: [Comment] = []
     @Published var tablet = false
     @Published var problem: String?
+    @Published var connected = false
+    @Published var connecting = false
+    @Published var connectProblem: String?
     private let scanner = Scanner(); private var process: Process?; private var input: Pipe?; private var run = 0
     private let data = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appending(path: "Clickbrief")
 
+    // ---- the connection with Claude Code
+    private var engine: String? { Bundle.main.resourceURL?.appending(path: "engine/bin/clickbrief.js").path }
+    private lazy var node = Shell.node()
+    private func lookConnection() {
+        guard let node, let engine, let d = try? Data(contentsOf: FileManager.default.homeDirectoryForCurrentUser.appending(path: ".claude.json")) else { connected = false; return }
+        let now = Core.isConnected(d, node: node.path, engine: engine); if now != connected { connected = now }
+    }
+    /// Adds or removes Clickbrief through Claude Code's own command, so its settings file is never touched by hand.
+    func connect(_ on: Bool) {
+        connectProblem = nil; node = Shell.node()
+        guard let node, let engine else { connectProblem = T.noNode; return }
+        guard let claude = Shell.claude(near: node) else { connectProblem = T.noClaude; return }
+        connecting = true; let path = [node.deletingLastPathComponent().path, (claude as NSString).deletingLastPathComponent, "/usr/bin", "/bin", "/usr/sbin", "/sbin"].joined(separator: ":")
+        Task.detached {
+            // An entry from an older place would stop the new one from being added.
+            let removed = Shell.run(claude, ["mcp", "remove", "--scope", "user", "clickbrief"], path: path)
+            let r = on ? Shell.run(claude, ["mcp", "add", "--scope", "user", "clickbrief", "--", node.path, engine, "mcp"], path: path) : removed
+            await MainActor.run { self.connecting = false; if !r.ok { self.connectProblem = r.words.isEmpty ? T.notConnected : r.words }; self.lookConnection() }
+        }
+    }
+    func copySettings() { guard let node, let engine else { return }; NSPasteboard.general.clearContents(); NSPasteboard.general.setString(Core.settings(node: node.path, engine: engine), forType: .string) }
+
     func watch() async {
+        lookConnection()
         while !Task.isCancelled {
             if chosen == nil { let found = Core.sorted(await scanner.scan(), recent: recent); if found != previews { previews = found }; looking = false } else { readComments() }
+            lookConnection()
             try? await Task.sleep(for: .seconds(chosen == nil ? 3 : 1))
         }
     }
