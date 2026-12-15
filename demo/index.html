@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:">
+<title>Orders | Forno Esempio</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23305c45'/%3E%3Cpath d='M7 19c0-6 4-9 9-9s9 3 9 9z' fill='%23f3d9a4'/%3E%3C/svg%3E">
+<style>
+:root{--green:#305c45;--wheat:#f3d9a4;--ink:#1d2420;--soft:#5b665f;--page:#eef1ee}
+*{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--ink);font:16px/1.5 ui-sans-serif,system-ui,sans-serif}
+header{background:var(--green);color:#fff;padding:18px max(24px,calc(50vw - 520px)) 92px;display:flex;align-items:center;gap:26px;flex-wrap:wrap}header b{font-size:20px;letter-spacing:-.02em;margin-right:auto}header a{color:#dfe9e2;text-decoration:none}header a[aria-current]{color:var(--wheat);font-weight:650}
+main{max-width:1040px;margin:-58px auto 120px;padding:0 24px}h1{color:#fff;margin:0 0 18px;font-size:30px;letter-spacing:-.03em;line-height:1}
+.orders{background:#fff;border-radius:20px;padding:8px;box-shadow:0 16px 40px -20px rgb(20 50 35/.4)}.order{display:grid;grid-template-columns:72px 1fr auto auto;gap:18px;align-items:center;padding:15px 16px;border-radius:13px}.order+.order{border-top:1px solid #e9edea}.order time{font-weight:700;font-variant-numeric:tabular-nums}.order p{margin:0;color:var(--soft);font-size:14.5px}.state{font-size:13.5px;font-weight:600;padding:4px 11px;border-radius:8px;background:#e7efe9}.state.wait{background:#fbefd2}
+button{font:inherit;font-weight:620;border:0;border-radius:11px;padding:10px 16px;background:var(--green);color:#fff;cursor:pointer}button.second{background:#e7efe9;color:var(--green)}
+.top{display:flex;justify-content:space-between;align-items:end}.top button{background:var(--wheat);color:var(--ink);margin-bottom:14px}
+dialog{border:0;border-radius:20px;padding:26px;width:min(420px,92vw);box-shadow:0 30px 80px rgb(0 0 0/.35)}dialog::backdrop{background:rgb(15 30 22/.5)}dialog h2{margin:0 0 14px}dialog input{width:100%;font:inherit;padding:10px 12px;border-radius:10px;border:1px solid #87928b;margin:4px 0 18px}
+@media(max-width:620px){.order{grid-template-columns:58px 1fr}.order .state{justify-self:start;grid-column:2}.order button{grid-column:2;justify-self:start}}
+</style>
+</head>
+<body>
+<header><b>Forno Esempio</b><a href="#orders" aria-current="page">Orders</a><a href="#bakers">Bakers</a><a href="#flour">Flour</a></header>
+<main>
+<div class="top"><h1>Orders for tomorrow</h1><button id="new">New order</button></div>
+<section class="orders">
+<div class="order"><time>06:30</time><div><strong>Bar Esempio</strong><p>40 rolls, 12 croissants</p></div><span class="state">Baking</span><button class="second">Open</button></div>
+<div class="order"><time>07:15</time><div><strong>Scuola di Prova</strong><p>60 small pizzas</p></div><span class="state wait">To confirm</span><button class="second">Open</button></div>
+<div class="order"><time>08:00</time><div><strong>Trattoria Campione</strong><p>15 loaves, 4 focaccias</p></div><span class="state">Baking</span><button class="second">Open</button></div>
+</section>
+</main>
+<dialog id="form"><form method="dialog"><h2>New order</h2><label>Customer<input name="customer"></label><button>Save order</button></form></dialog>
+<script src="demo.js"></script>
+</body>
+</html>

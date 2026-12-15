@@ -1,0 +1,17 @@
+{
+  "name": "clickbrief",
+  "version": "0.1.0",
+  "description": "Point at a live preview, write a comment, get a prompt for your coding agent. Made for client meetings.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Nicola Tomassini",
+  "repository": { "type": "git", "url": "git+https://github.com/nico33t/clickbrief.git" },
+  "keywords": ["feedback", "client", "preview", "prompt", "annotation", "design-review"],
+  "bin": { "clickbrief": "bin/clickbrief.js" },
+  "files": ["bin", "src", "THIRD_PARTY.md"],
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test",
+    "demo": "node demo/serve.js"
+  }
+}
