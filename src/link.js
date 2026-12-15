@@ -1,11 +1,12 @@
 // How a coding agent reaches a Clickbrief that is already running: who is running, which one to use, what to say.
+import { createHmac, randomBytes } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, sep } from 'node:path';
 
 const place = () => join(process.env.CLICKBRIEF_HOME ?? join(homedir(), '.clickbrief'), 'running');
 const pause = (ms, signal) => new Promise((ok) => { const t = setTimeout(ok, ms); signal?.addEventListener('abort', () => { clearTimeout(t); ok(); }, { once: true }); });
-const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
 /** Writes where this Clickbrief answers, readable by this user only because it holds the key. Returns how to take it back. */
 export function announce(record) {
@@ -32,8 +33,14 @@ export function choose({ cwd = process.cwd(), preview } = {}) {
   return found[0] ?? null;
 }
 
+/** A port can pass to another program after a crash: nothing is shown to it, and nothing it says is believed, until it proves it is the one that wrote the file. */
+async function prove(r, signal) {
+  const of = randomBytes(16).toString('hex'); const reply = await fetch(`http://127.0.0.1:${r.port}/__clickbrief/proof?of=${of}`, { signal, redirect: 'error' }).then((x) => x.text());
+  if (reply !== createHmac('sha256', r.token).update(of).digest('hex')) throw new Error('Another program answers in place of Clickbrief. Open Clickbrief again.');
+}
 async function call(r, method, path, { body, signal } = {}) {
-  const answer = await fetch(`http://127.0.0.1:${r.port}/__clickbrief/${path}`, { method, signal, headers: { 'x-clickbrief': '1', ...(r.key && { cookie: `clickbrief_key=${r.key}` }), ...(body && { 'content-type': 'application/json' }) }, body: body && JSON.stringify(body) });
+  await prove(r, signal);
+  const answer = await fetch(`http://127.0.0.1:${r.port}/__clickbrief/${path}`, { method, signal, redirect: 'error', headers: { 'x-clickbrief': '1', 'x-clickbrief-agent': r.token, ...(r.key && { cookie: `clickbrief_key=${r.key}` }), ...(body && { 'content-type': 'application/json' }) }, body: body && JSON.stringify(body) });
   const data = await answer.json(); if (!answer.ok) throw new Error(data.error ?? `Clickbrief answered ${answer.status}`); return data;
 }
 

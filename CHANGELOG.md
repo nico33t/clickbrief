@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1 | 2026-12-15
+
+Security, for the connection with agents.
+
+- Only an agent on this computer can take comments and answer them: it needs a token that the previewed page cannot read.
+- The agent checks that Clickbrief itself answers before showing it the key or believing a comment.
+- A comment changed from another device always waits for a new go-ahead, also when it was already done.
+
 ## 0.3.0 | 2026-12-15
 
 Comments reach the coding agent by themselves.

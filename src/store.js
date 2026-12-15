@@ -52,7 +52,8 @@ export function openStore(dir, { target, lang }) {
       if (input.text !== undefined) { const body = text(input.text, 4000).trim(); if (!body) throw new Invalid('empty comment'); if (c.status === 'working') c.edited = true; c.text = body; c.status = 'open'; }
       if (input.kind !== undefined) { if (!KINDS.includes(input.kind)) throw new Invalid('unknown kind'); c.kind = input.kind; }
       if (input.status !== undefined) { if (!['open', 'done', 'removed'].includes(input.status)) throw new Invalid('unknown status'); c.status = input.status; }
-      if (owner) delete c.sent; else if (c.status === 'open') c.sent = false;
+      // Any change from another device needs a new go-ahead, whatever state it leaves the comment in. Only sending or rewriting it here gives one.
+      if (!owner) c.sent = false; else if (input.text !== undefined || input.status === 'open') delete c.sent;
       c.updated = stamp(); save(); return c;
     },
     /** Hands the waiting comments to an agent, all together, once nobody is still correcting them. "Keep" goes along as a reminder and stays open. */

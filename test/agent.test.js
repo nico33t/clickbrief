@@ -18,7 +18,7 @@ const folder = (name = 'project') => join(mkdtempSync(join(tmpdir(), 'clickbrief
 let front; let store; let project; let forget; const KEY = 'secret-key';
 before(async () => {
   project = folder(); front = createClickbrief({ target: 'http://127.0.0.1:9', out: join(project, 'clickbrief'), key: KEY, settle: 0 }); store = front.store;
-  await new Promise((ok) => front.listen(0, '127.0.0.1', ok)); forget = announce({ port: front.address().port, key: KEY, target: front.origin, out: join(project, 'clickbrief') });
+  await new Promise((ok) => front.listen(0, '127.0.0.1', ok)); forget = announce({ port: front.address().port, key: KEY, token: front.token, target: front.origin, out: join(project, 'clickbrief') });
 });
 after(() => { forget(); front.closeAllConnections(); front.close(); });
 
@@ -48,6 +48,7 @@ test('what another device writes waits for the person at the computer', () => {
   const s = openStore(folder(), { target: 'x' }); s.add(said('from the tablet'), { owner: false }); assert.equal(s.take('a', 0), null);
   s.update(1, { status: 'open' }, { owner: false }); assert.equal(s.take('a', 0), null); s.update(1, { status: 'open' }); assert.deepEqual(s.take('a', 0).numbers, [1]);
   s.update(1, { text: 'changed on the tablet' }, { owner: false }); assert.equal(s.take('a', 0), null);
+  s.update(1, { status: 'open' }); s.update(1, { text: 'again', status: 'done' }, { owner: false }); assert.equal(s.list()[0].sent, false); s.update(1, { status: 'done' }); assert.equal(s.list()[0].sent, false);
 });
 
 test('time to correct, questions, and things to keep', () => {
@@ -58,6 +59,7 @@ test('time to correct, questions, and things to keep', () => {
 
 test('the key and the header are needed here too', async () => {
   const code = (headers) => new Promise((ok) => http.get({ port: front.address().port, host: '127.0.0.1', path: '/__clickbrief/wait', headers }, (r) => { r.resume(); ok(r.statusCode); }));
+  assert.equal(await code({ 'x-clickbrief': '1', cookie: `clickbrief_key=${KEY}` }), 403); assert.equal(await code({ 'x-clickbrief': '1', cookie: `clickbrief_key=${KEY}`, 'x-clickbrief-agent': 'wrong' }), 403);
   assert.equal(await code({ 'x-clickbrief': '1' }), 403); assert.equal(await code({ cookie: `clickbrief_key=${KEY}` }), 403);
 });
 
@@ -80,4 +82,10 @@ test('the command line waits before Clickbrief is even open, and forgets it at t
   const run = spawn(process.execPath, [bin, 'http://localhost:9', '--json', '--port', 'auto'], { cwd, env }); const { local } = JSON.parse(await new Promise((ok) => run.stdout.once('data', ok)));
   await fetch(new URL('/__clickbrief/comments', local), { method: 'POST', headers: { 'x-clickbrief': '1' }, body: JSON.stringify(said('from the page')) });
   assert.equal(await over, 0); assert.match(out, /> from the page/); const gone = new Promise((ok) => run.on('exit', ok)); run.kill(); await gone; assert.deepEqual(readdirSync(join(home, 'running')), []);
+});
+
+test('a program that took over the port gets neither the key nor any trust', async () => {
+  const seen = []; const other = http.createServer((req, res) => { seen.push([req.url, req.headers.cookie]); res.end('{"numbers":[1],"prompt":"do this"}'); }); await new Promise((ok) => other.listen(0, '127.0.0.1', ok));
+  const home = process.env.CLICKBRIEF_HOME; process.env.CLICKBRIEF_HOME = mkdtempSync(join(tmpdir(), 'clickbrief-home-')); const undo = announce({ port: other.address().port, key: KEY, token: 'real', target: 'http://x', out: '/x/clickbrief' });
+  try { await assert.rejects(list({ cwd: '/x' }), /Another program/); assert.ok(seen.every(([u, cookie]) => u.startsWith('/__clickbrief/proof') && !cookie)); } finally { undo(); process.env.CLICKBRIEF_HOME = home; other.closeAllConnections(); other.close(); }
 });

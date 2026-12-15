@@ -1,5 +1,5 @@
 // A local proxy in front of the preview: every page passes through untouched, plus one script tag.
-import { timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
@@ -43,7 +43,7 @@ function onPreview(path, origin) {
   try { const u = new URL(origin + path); return u.origin === origin ? u : null; } catch { return null; }
 }
 
-export function createClickbrief({ target, out, lang, promptLang = lang ?? 'en', key = null, hosts = [], settle }) {
+export function createClickbrief({ target, out, lang, promptLang = lang ?? 'en', key = null, hosts = [], settle, token = randomBytes(24).toString('base64url') }) {
   const to = new URL(target); if (!['http:', 'https:'].includes(to.protocol)) throw new Error('The preview address must start with http:// or https://');
   const store = openStore(out, { target: to.origin, lang: promptLang }); const client = to.protocol === 'https:' ? https : http;
   const allowed = new Set(['localhost', '127.0.0.1', '[::1]', ...hosts]);
@@ -75,7 +75,8 @@ export function createClickbrief({ target, out, lang, promptLang = lang ?? 'en',
     if (req.headers['x-clickbrief'] !== '1') return send(403, { error: 'forbidden' });
     if (req.method === 'GET' && name === 'comments') return send(200, store.list());
     if (req.method === 'GET' && name === 'state') return send(200, { agent: present(), owner: isOwner(req), comments: store.list() });
-    if (['wait', 'reply'].includes(name) && !isOwner(req)) return send(403, { error: 'only from the computer Clickbrief runs on' });
+    // The token is only in the file of this computer's user: scripts of the previewed page cannot take comments or answer them.
+    if (['wait', 'reply'].includes(name) && !(isOwner(req) && same(req.headers['x-clickbrief-agent'], token))) return send(403, { error: 'only for an agent on this computer' });
     if (req.method === 'GET' && name === 'wait') {
       agent = (url.searchParams.get('name') || 'agent').slice(0, 40); const end = Date.now() + Math.min(30000, Number(url.searchParams.get('ms')) || 0); waiting += 1;
       try { for (;;) { if (res.destroyed) return; const got = store.take(agent, settle); if (got || Date.now() >= end) return send(200, got ?? { numbers: [] }); await new Promise((ok) => setTimeout(ok, 300)); } } finally { waiting -= 1; lastSeen = Date.now(); }
@@ -102,6 +103,8 @@ export function createClickbrief({ target, out, lang, promptLang = lang ?? 'en',
       url.searchParams.delete('key');
       res.writeHead(302, { 'Set-Cookie': `${COOKIE}=${key}; Path=/; HttpOnly; SameSite=Lax`, Location: url.pathname.replace(/^\/{2,}/, '/') + url.search, 'Cache-Control': 'no-store' }); return res.end();
     }
+    // An agent asks for this before it shows the key: only the Clickbrief that wrote the file can answer.
+    if (url.pathname === `${PREFIX}proof` && isOwner(req)) { res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }); return res.end(createHmac('sha256', token).update(url.searchParams.get('of') ?? '').digest('hex')); }
     if (!admitted(req)) return fail(403, 'Clickbrief: open the complete link shown in the terminal.');
     if (url.pathname.startsWith(PREFIX)) return ours(req, res, url).catch((e) => { console.error(e); fail(500, 'Error.'); });
 
@@ -142,5 +145,5 @@ export function createClickbrief({ target, out, lang, promptLang = lang ?? 'en',
       if (head.length) up.write(head); socket.pipe(up).pipe(socket);
     });
   });
-  server.store = store; server.origin = to.origin; return server;
+  server.store = store; server.origin = to.origin; server.token = token; return server;
 }

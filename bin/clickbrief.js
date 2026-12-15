@@ -60,7 +60,7 @@ function open() {
   server.on('error', (e) => (auto && e.code === 'EADDRINUSE' && port < 4699 ? (port += 1, listen()) : stop(e.code === 'EADDRINUSE' ? `Port ${port} is already in use. Try --port ${port + 1}.` : e.message)));
   server.on('listening', () => {
     const link = (host) => { const u = new URL(start.pathname + start.search + start.hash, `http://${host}:${port}`); if (key) u.searchParams.set('key', key); return u.href; };
-    try { const forget = announce({ port, key, target: server.origin, out }); process.on('exit', forget); for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => process.exit()); } catch (e) { console.error(`Agents cannot find this Clickbrief: ${e.message}`); }
+    try { const forget = announce({ port, key, token: server.token, target: server.origin, out }); process.on('exit', forget); for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => process.exit()); } catch (e) { console.error(`Agents cannot find this Clickbrief: ${e.message}`); }
     if (v.json) { console.log(JSON.stringify({ local: link('localhost'), network: ips.map(link), out })); process.stdin.on('end', () => process.exit()).on('error', () => process.exit()).resume(); return; }
     console.log(`\nClickbrief is in front of ${start.origin}\n\n  This computer   ${link('localhost')}`);
     for (const ip of ips) console.log(`  Tablet, phone   ${link(ip)}`);
