@@ -56,7 +56,7 @@ When the preview is a development build, component names (React, Vue) and source
 | `--port <n>` | port to open, 4600 by default |
 | `--lan` | reachable from other devices on the network, only through a secret link |
 | `--out <dir>` | where comments and prompt are kept, `./clickbrief` by default |
-| `--lang en\|it` | language of the bar and the prompt |
+| `--lang en\|it` | language of the bar and the prompt, by default the computer's |
 
 ## How it works, and what to know
 

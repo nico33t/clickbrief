@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.1 | 2026-12-15
+
+Security. Use this version instead of 0.1.0.
+
+- A crafted link such as `http://localhost:4600//other.site/` could make the proxy load another site as if it were the preview, and send it the preview's cookies. Requests now always stay on the preview.
+- A comment sent to the server by hand could carry a `javascript:` or external address as its page. Only paths of the preview are accepted, and the bar checks again before opening one.
+- Unusual line breaks could take text out of its quote in the prompt. Every line of a comment is now quoted, and object names stay on one line.
+
 ## 0.1.0 | 2026-12-15
 
 First version.

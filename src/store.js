@@ -7,9 +7,15 @@ export class Invalid extends Error {}
 const text = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').slice(0, max) : '');
 const size = (v) => (Number.isFinite(v) ? Math.max(0, Math.min(100000, Math.round(v))) : 0);
 
+/** A path on the preview, never an address: browsers read "//x", "/\\x" and "javascript:" as somewhere else, and skip tabs and line breaks. */
+function cleanPath(v) {
+  const p = text(v, 1000).replace(/[\s\\]/g, ''); if (!p.startsWith('/') || p.startsWith('//')) throw new Invalid('page path must start with a single /');
+  return p;
+}
+
 function cleanObject(o) {
   const selector = text(o?.selector, 600).trim(); if (!selector) throw new Invalid('object without selector');
-  return { selector, tag: text(o.tag, 60), name: text(o.name, 120), text: text(o.text, 120), source: text(o.source, 300), components: (Array.isArray(o.components) ? o.components : []).slice(0, 4).map((c) => text(c, 80)).filter(Boolean), style: text(o.style, 400), width: size(o.width), height: size(o.height) };
+  return { selector, tag: /^[a-z][\w.:-]{0,59}$/i.test(o.tag) ? o.tag : 'element', name: text(o.name, 120), text: text(o.text, 120), source: text(o.source, 300), components: (Array.isArray(o.components) ? o.components : []).slice(0, 4).map((c) => text(c, 80)).filter(Boolean), style: text(o.style, 400), width: size(o.width), height: size(o.height) };
 }
 
 export function openStore(dir, { target, lang }) {
@@ -32,7 +38,7 @@ export function openStore(dir, { target, lang }) {
     add(input) {
       const body = text(input?.text, 4000).trim(); if (!body) throw new Invalid('empty comment');
       if (!Array.isArray(input.objects) || !input.objects.length || input.objects.length > 30) throw new Invalid('choose between 1 and 30 objects');
-      const comment = { n: Math.max(0, ...data.comments.map((c) => c.n)) + 1, kind: KINDS.includes(input.kind) ? input.kind : 'change', text: body, page: { path: text(input.page?.path, 1000) || '/', title: text(input.page?.title, 200) }, objects: input.objects.map(cleanObject), window: { width: size(input.window?.width), height: size(input.window?.height), dark: input.window?.dark === true }, status: 'open', created: new Date().toISOString() };
+      const comment = { n: Math.max(0, ...data.comments.map((c) => c.n)) + 1, kind: KINDS.includes(input.kind) ? input.kind : 'change', text: body, page: { path: cleanPath(input.page?.path ?? '/'), title: text(input.page?.title, 200) }, objects: input.objects.map(cleanObject), window: { width: size(input.window?.width), height: size(input.window?.height), dark: input.window?.dark === true }, status: 'open', created: new Date().toISOString() };
       data.comments.push(comment); save(); return comment;
     },
     update(n, input) {

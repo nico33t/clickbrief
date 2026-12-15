@@ -23,6 +23,12 @@ export function inject(html, lang) {
   return at ? open.slice(0, at.index + at[0].length) + tag + open.slice(at.index + at[0].length) : tag + open;
 }
 
+/** The requested path, always on the preview's own origin. "//other.site/" and full addresses would otherwise lead the proxy elsewhere. */
+function onPreview(path, origin) {
+  if (!path?.startsWith('/')) return null;
+  try { const u = new URL(origin + path); return u.origin === origin ? u : null; } catch { return null; }
+}
+
 export function createClickbrief({ target, out, lang, promptLang = lang ?? 'en', key = null, hosts = [] }) {
   const to = new URL(target); if (!['http:', 'https:'].includes(to.protocol)) throw new Error('The preview address must start with http:// or https://');
   const store = openStore(out, { target: to.origin, lang: promptLang }); const client = to.protocol === 'https:' ? https : http;
@@ -39,7 +45,7 @@ export function createClickbrief({ target, out, lang, promptLang = lang ?? 'en',
   }
   function backward(headers) {
     const h = Object.fromEntries(Object.entries(headers).filter(([k]) => !DROPPED.has(k)));
-    if (h.location) { try { const l = new URL(h.location, to); if (l.origin === to.origin) h.location = l.pathname + l.search + l.hash; } catch { /* leave it */ } }
+    if (h.location) { try { const l = new URL(h.location, to); if (l.origin === to.origin) h.location = l.pathname.replace(/^\/{2,}/, '/') + l.search + l.hash; } catch { /* leave it */ } }
     if (h['set-cookie']) h['set-cookie'] = h['set-cookie'].map((c) => c.replace(/;\s*(?:secure|partitioned|domain=[^;]*)(?=;|$)/gi, '').replace(/;\s*samesite=none/gi, '; SameSite=Lax'));
     return h;
   }
@@ -66,7 +72,7 @@ export function createClickbrief({ target, out, lang, promptLang = lang ?? 'en',
   const server = http.createServer((req, res) => {
     const fail = (code, words) => { if (!res.headersSent) res.writeHead(code, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(words); };
     if (!knownHost(req)) return fail(403, 'Clickbrief: unknown address.');
-    let url; try { url = new URL(req.url, 'http://local'); } catch { return fail(400, 'Bad address.'); }
+    const url = onPreview(req.url, to.origin); if (!url) return fail(400, 'Clickbrief: bad address.');
     if (key && same(url.searchParams.get('key'), key)) {
       url.searchParams.delete('key');
       res.writeHead(302, { 'Set-Cookie': `${COOKIE}=${key}; Path=/; HttpOnly; SameSite=Lax`, Location: url.pathname.replace(/^\/{2,}/, '/') + url.search, 'Cache-Control': 'no-store' }); return res.end();
@@ -77,7 +83,7 @@ export function createClickbrief({ target, out, lang, promptLang = lang ?? 'en',
     // Frames are part of a page, not a page: only top-level documents get the overlay.
     const page = req.method === 'GET' && /text\/html/.test(req.headers.accept ?? '') && !/^(?:iframe|frame|embed|object|empty|script|style|image)$/.test(req.headers['sec-fetch-dest'] ?? ''); const headers = forward(req);
     if (page) { headers['accept-encoding'] = 'identity'; delete headers['if-none-match']; delete headers['if-modified-since']; delete headers.range; }
-    const up = client.request(new URL(req.url, to.origin), { method: req.method, headers }, (r) => {
+    const up = client.request(url, { method: req.method, headers }, (r) => {
       const h = backward(r.headers); const html = page && /^text\/html|^application\/xhtml/.test(r.headers['content-type'] ?? '') && ![204, 304].includes(r.statusCode);
       if (!html) { res.writeHead(r.statusCode, h); r.on('error', () => res.destroy()); r.pipe(res); return; }
       const unpack = { gzip: zlib.createGunzip, br: zlib.createBrotliDecompress, deflate: zlib.createInflate }[r.headers['content-encoding']]; const body = unpack ? r.pipe(unpack()) : r; const parts = [];
@@ -98,12 +104,12 @@ export function createClickbrief({ target, out, lang, promptLang = lang ?? 'en',
   // Live reload and real-time features use WebSockets: pass them through as they are.
   server.on('upgrade', (req, socket, head) => {
     socket.on('error', () => socket.destroy());
-    if (!knownHost(req) || !admitted(req)) return socket.destroy();
+    const url = onPreview(req.url, to.origin); if (!url || !knownHost(req) || !admitted(req)) return socket.destroy();
     const port = Number(to.port) || (to.protocol === 'https:' ? 443 : 80); const host = to.hostname.replace(/^\[|\]$/g, '');
     const up = to.protocol === 'https:' ? tls.connect({ port, host, servername: net.isIP(host) ? undefined : host }) : net.connect(port, host);
     up.on('error', () => socket.destroy()); socket.on('close', () => up.destroy()); up.on('close', () => socket.destroy());
     up.once(to.protocol === 'https:' ? 'secureConnect' : 'connect', () => {
-      up.write(`${req.method} ${req.url} HTTP/1.1\r\n${Object.entries(forward(req)).flatMap(([k, v]) => [v].flat().map((x) => `${k}: ${x}`)).join('\r\n')}\r\n\r\n`);
+      up.write(`${req.method} ${url.pathname}${url.search} HTTP/1.1\r\n${Object.entries(forward(req)).flatMap(([k, v]) => [v].flat().map((x) => `${k}: ${x}`)).join('\r\n')}\r\n\r\n`);
       if (head.length) up.write(head); socket.pipe(up).pipe(socket);
     });
   });

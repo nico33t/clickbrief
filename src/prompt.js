@@ -30,13 +30,15 @@ const WORDS = {
 export const KINDS = Object.keys(WORDS.en.kinds);
 export const LANGS = Object.keys(WORDS);
 
-const oneLine = (t) => String(t ?? '').replace(/\s+/g, ' ').trim();
+const oneLine = (t) => String(t ?? '').replace(/[\s\u0085]+/g, ' ').trim();
+/** Every kind of line break counts, so no line of a comment can end up outside its quote. */
+const quote = (t) => String(t).trim().split(/\r\n?|[\n\v\f\u0085\u2028\u2029]/).map((l) => `> ${l}`).join('\n');
 /** Inline code that stays inline code even when the text contains backticks. */
 const code = (t) => { const s = oneLine(t); const ticks = '`'.repeat(Math.max(0, ...[...s.matchAll(/`+/g)].map((m) => m[0].length)) + 1); return ticks.length > 1 ? `${ticks} ${s} ${ticks}` : `\`${s}\``; };
 
 function describe(o, w) {
   const label = oneLine(o.text || o.name);
-  const lines = [`- ${code(o.selector)} (${o.tag}${label ? `, «${label}»` : ''}, ${o.width} × ${o.height} px)`];
+  const lines = [`- ${code(o.selector)} (${oneLine(o.tag)}${label ? `, «${label}»` : ''}, ${o.width} × ${o.height} px)`];
   if (o.source) lines.push(`  - ${w.source}: ${code(o.source)}`);
   if (o.components?.length) lines.push(`  - ${w.component}: ${o.components.map(code).join(' ← ')}`);
   if (o.style) lines.push(`  - ${w.style}: ${code(o.style)}`);
@@ -49,9 +51,9 @@ export function buildPrompt({ target, comments, lang = 'en', date = new Date() }
   const head = `# ${w.title}\n\n${w.preview}: ${target}\n${w.date}: ${date.toISOString().slice(0, 10)}\n`;
   if (!open.length) return `${head}\n${w.none}\n`;
   const pages = new Map(); for (const c of open) pages.set(c.page.path, [...(pages.get(c.page.path) ?? []), c]);
-  const body = [...pages].map(([path, list]) => `## ${w.page}: ${oneLine(list[0].page.title) || path} (${code(path)})\n\n${list.map((c) => [
+  const body = [...pages].map(([path, list]) => `## ${w.page}: ${oneLine(list[0].page.title) || oneLine(path)} (${code(path)})\n\n${list.map((c) => [
     `### ${c.n}. ${w.kinds[c.kind]}`,
-    c.text.trim().split('\n').map((l) => `> ${l}`).join('\n'),
+    quote(c.text),
     `${c.objects.length > 1 ? w.objects : w.object} (${w.window} ${c.window.width} × ${c.window.height}${c.window.dark ? `, ${w.dark}` : ''}):\n\n${c.objects.map((o) => describe(o, w)).join('\n')}`,
   ].join('\n\n')).join('\n\n')}`).join('\n\n');
   return `${head}\n${w.intro}\n\n## ${w.how}\n\n${w.steps.map((s, i) => `${i + 1}. ${s}`).join('\n')}\n\n${body}\n`;

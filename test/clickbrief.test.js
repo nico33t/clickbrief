@@ -94,3 +94,21 @@ test('the prompt says who, where and what', () => {
   assert.match(it, /### 3\. Modifica/); assert.match(it, /> Più grande\n> ## non un titolo/); assert.match(it, /tema scuro/); assert.match(it, /`` a\[title="`x`"\] ``/); assert.match(it, /`SaveButton` ← `Form`/); assert.match(it, /src\/Form\.jsx:12/); assert.ok(!it.includes('finito'));
   assert.match(buildPrompt({ target: 'x', comments: [] }), /No open comments/);
 });
+
+test('no request leaves the preview', async () => {
+  let hits = 0; const other = http.createServer((req, res) => { hits += 1; res.writeHead(200, { 'Content-Type': 'text/html' }); res.end('<head></head>other'); }); const otherPort = await listen(other);
+  for (const path of [`//127.0.0.1:${otherPort}/`, `/\\127.0.0.1:${otherPort}/`, `http://127.0.0.1:${otherPort}/`, `///127.0.0.1:${otherPort}/`, `@127.0.0.1:${otherPort}/`]) { const r = await ask(port, path, { headers: { ...HTML, cookie: 'sid=secret' } }); assert.ok([400, 404].includes(r.code), `${path} ${r.code}`); }
+  const closed = await new Promise((ok) => { const s = net.connect(port, '127.0.0.1', () => s.write(`GET http://127.0.0.1:${otherPort}/ HTTP/1.1\r\nHost: localhost:${port}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n`)); let t = ''; s.on('data', (d) => { t += d; }); s.on('close', () => ok(t)); s.on('error', () => {}); });
+  assert.equal(closed, ''); assert.equal(hits, 0); other.closeAllConnections(); other.close();
+});
+test('a comment can only point at a page of the preview', () => {
+  const s = openStore(folder(), { target: 'http://x', lang: 'en' }); const add = (path) => s.add({ text: 'a', page: { path }, objects: [{ selector: 'a', tag: 'a' }] });
+  for (const bad of ['javascript:alert(1)', '//evil.example', '/\\evil.example', '/\t/evil.example', 'https://evil.example', '']) { let p; try { p = add(bad).page.path; } catch (e) { assert.match(e.message, /single \//); continue; } assert.equal(new URL(p, 'http://x').origin, 'http://x', bad); }
+  assert.equal(add('/orders?x=1#2').page.path, '/orders?x=1#2');
+});
+test('nothing a person types escapes its quote in the prompt', () => {
+  const s = openStore(folder(), { target: 'http://x', lang: 'en' });
+  s.add({ text: 'one\r## A\u2028## B\u0085## C\r\n## D', page: { path: '/', title: 'T\r## E' }, objects: [{ selector: 'a\n## F', tag: 'a)\n\n## G', text: 'x\n## H' }] });
+  const lines = s.prompt().split(/\r\n?|[\n\v\f\u0085\u2028\u2029]/); assert.deepEqual(lines.filter((l) => /^#/.test(l)), ['# Changes requested on the preview', '## How to work', '## Page: T ## E (`/`)', '### 1. Change']);
+  assert.deepEqual(lines.filter((l) => /## [A-D]/.test(l)), ['> ## A', '> ## B', '> ## C', '> ## D']);
+});
