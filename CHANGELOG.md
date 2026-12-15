@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0 | 2026-12-15
+
+- New Mac app, in `macos/`: it finds the previews running on the Mac, opens the chosen one with the comment bar, shows the comments as they arrive and copies the prompt. A switch makes it reachable from a tablet, with a QR code.
+- The command line has `--port auto` and `--json`, for programs that start Clickbrief.
+- With `--lan`, home and office addresses are listed before VPN ones.
+
 ## 0.1.1 | 2026-12-15
 
 Security. Use this version instead of 0.1.0.

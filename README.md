@@ -24,6 +24,20 @@ npx github:nico33t/clickbrief http://localhost:3000 --lan
 
 It also works with a preview that is already online: `npx github:nico33t/clickbrief https://preview.example.com`.
 
+### As a Mac app
+
+No terminal during the meeting: open Clickbrief, click the preview you want to show. It lists the ones running on your Mac, or takes an address. A switch shows a QR code for the client's tablet. The prompt is one button away.
+
+For now you build it yourself, with Xcode installed (macOS 14 or later, Node.js 20 or later):
+
+```sh
+git clone https://github.com/nico33t/clickbrief && cd clickbrief
+./macos/Scripts/build-app.sh
+cp -R macos/build/Clickbrief.app /Applications/
+```
+
+Comments go to the project's `clickbrief` folder if it already has some for that address, otherwise to `~/Library/Application Support/Clickbrief`.
+
 ## In the meeting
 
 1. **Look**: the preview works as usual. Hide the bar if you only want to show it.
@@ -53,7 +67,8 @@ When the preview is a development build, component names (React, Vue) and source
 
 | Option | Meaning |
 | --- | --- |
-| `--port <n>` | port to open, 4600 by default |
+| `--port <n>` | port to open, 4600 by default; `auto` takes the first free one |
+| `--json` | for other programs: one line of JSON when ready, stops when the input closes |
 | `--lan` | reachable from other devices on the network, only through a secret link |
 | `--out <dir>` | where comments and prompt are kept, `./clickbrief` by default |
 | `--lang en\|it` | language of the bar and the prompt, by default the computer's |
@@ -79,6 +94,8 @@ npx github:nico33t/clickbrief http://localhost:3000 --lang it
 npx github:nico33t/clickbrief http://localhost:3000 --lang it --lan   # anche da tablet e telefono
 ```
 
+Su Mac c'è anche l'app, da compilare con `./macos/Scripts/build-app.sh`: la apri, clicchi l'anteprima accesa e sei pronto. Un interruttore mostra il codice QR per il tablet.
+
 1. **Guarda**: l'anteprima funziona come sempre.
 2. **Commenta**: tocca gli oggetti, scrivi, scegli *Modifica*, *Problema*, *Domanda* o *Da tenere*.
 3. **Copia il prompt** e incollalo nell'agente, oppure fagli leggere `clickbrief/prompt.md`.
@@ -90,6 +107,7 @@ I commenti restano sul tuo computer. Con `--lan` chi ha il link può usare l'ant
 ```sh
 npm test
 npm run demo   # a made-up product on http://localhost:4700
+(cd macos && swift test)
 ```
 
 ## Licence

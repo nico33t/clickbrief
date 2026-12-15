@@ -1,9 +1,11 @@
 node_modules/
 .DS_Store
-clickbrief/
+/clickbrief/
 *.tgz
 # never publish
 .claude/
 AGENTS.md
 CLAUDE.md
 IMPLEMENTATIONS.md
+macos/.build/
+macos/build/
