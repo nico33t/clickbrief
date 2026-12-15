@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1 | 2026-12-15
+
+- Fixed: in Safari the bar was missing on previews that install a service worker, because Safari asks for those pages in a different way.
+- The preview's service worker is switched off while Clickbrief is in front of it. Before, it could stay active and answer for the next preview opened on the same port.
+
 ## 0.2.0 | 2026-12-15
 
 - New Mac app, in `macos/`: it finds the previews running on the Mac, opens the chosen one with the comment bar, shows the comments as they arrive and copies the prompt. A switch makes it reachable from a tablet, with a QR code.

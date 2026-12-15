@@ -1,6 +1,6 @@
 {
   "name": "clickbrief",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Point at a live preview, write a comment, get a prompt for your coding agent. Made for client meetings.",
   "type": "module",
   "license": "MIT",

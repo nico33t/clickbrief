@@ -23,6 +23,20 @@ export function inject(html, lang) {
   return at ? open.slice(0, at.index + at[0].length) + tag + open.slice(at.index + at[0].length) : tag + open;
 }
 
+/**
+ * Sent in place of the preview's service worker. A real one would answer before Clickbrief does, keep old copies of pages
+ * without the bar, and still be there for the next preview opened on the same port. This one removes itself and
+ * reloads only the pages an earlier worker was holding.
+ */
+const NO_WORKER = `self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (e) => e.waitUntil((async () => {
+  for (const name of await caches.keys()) await caches.delete(name);
+  const held = await self.clients.matchAll({ type: 'window' });
+  await self.registration.unregister();
+  for (const c of held) c.navigate(c.url).catch(() => {});
+})()));
+`;
+
 /** The requested path, always on the preview's own origin. "//other.site/" and full addresses would otherwise lead the proxy elsewhere. */
 function onPreview(path, origin) {
   if (!path?.startsWith('/')) return null;
@@ -80,8 +94,12 @@ export function createClickbrief({ target, out, lang, promptLang = lang ?? 'en',
     if (!admitted(req)) return fail(403, 'Clickbrief: open the complete link shown in the terminal.');
     if (url.pathname.startsWith(PREFIX)) return ours(req, res, url).catch((e) => { console.error(e); fail(500, 'Error.'); });
 
+    if (req.headers['service-worker'] === 'script' || req.headers['sec-fetch-dest'] === 'serviceworker') { res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store', 'Service-Worker-Allowed': '/' }); return res.end(NO_WORKER); }
+
+    // Safari calls a page that went through a service worker "empty", like data; the mode still says it is a page.
+    const dest = req.headers['sec-fetch-mode'] === 'navigate' && req.headers['sec-fetch-dest'] === 'empty' ? 'document' : req.headers['sec-fetch-dest'] ?? '';
     // Frames are part of a page, not a page: only top-level documents get the overlay.
-    const page = req.method === 'GET' && /text\/html/.test(req.headers.accept ?? '') && !/^(?:iframe|frame|embed|object|empty|script|style|image)$/.test(req.headers['sec-fetch-dest'] ?? ''); const headers = forward(req);
+    const page = req.method === 'GET' && /text\/html/.test(req.headers.accept ?? '') && !/^(?:iframe|frame|embed|object|empty|script|style|image)$/.test(dest); const headers = forward(req);
     if (page) { headers['accept-encoding'] = 'identity'; delete headers['if-none-match']; delete headers['if-modified-since']; delete headers.range; }
     const up = client.request(url, { method: req.method, headers }, (r) => {
       const h = backward(r.headers); const html = page && /^text\/html|^application\/xhtml/.test(r.headers['content-type'] ?? '') && ![204, 304].includes(r.statusCode);

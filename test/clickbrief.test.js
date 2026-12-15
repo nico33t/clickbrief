@@ -112,3 +112,13 @@ test('nothing a person types escapes its quote in the prompt', () => {
   const lines = s.prompt().split(/\r\n?|[\n\v\f\u0085\u2028\u2029]/); assert.deepEqual(lines.filter((l) => /^#/.test(l)), ['# Changes requested on the preview', '## How to work', '## Page: T ## E (`/`)', '### 1. Change']);
   assert.deepEqual(lines.filter((l) => /## [A-D]/.test(l)), ['> ## A', '> ## B', '> ## C', '> ## D']);
 });
+
+test('pages that went through a service worker still get the bar, data does not', async () => {
+  const through = { ...HTML, 'sec-fetch-dest': 'empty' };
+  assert.match((await ask(port, '/page', { headers: { ...through, 'sec-fetch-mode': 'navigate' } })).text, /__clickbrief/);
+  assert.doesNotMatch((await ask(port, '/page', { headers: { ...through, 'sec-fetch-mode': 'cors' } })).text, /__clickbrief/);
+});
+test('the service worker of the preview is replaced by one that removes itself', async () => {
+  for (const headers of [{ 'service-worker': 'script' }, { 'sec-fetch-dest': 'serviceworker' }]) { const r = await ask(port, '/sw.js', { headers }); assert.equal(r.code, 200); assert.match(r.text, /unregister/); assert.match(r.headers['content-type'], /javascript/); }
+  assert.equal((await ask(port, '/sw.js')).code, 404);
+});

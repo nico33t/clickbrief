@@ -80,6 +80,7 @@ Clickbrief is a local proxy: pages pass through it, and each one gets a single s
 - Comments stay on your computer, in a folder that git ignores. What people type into the preview's fields is never read; the visible text of chosen objects is.
 - While it runs, the preview's Content-Security-Policy is removed from the pages you see through it, because it would block the bar. Use it for previews, not as a way to publish a site.
 - With `--lan`, whoever has the link can use the preview and read the comments, over plain HTTP. Use a network you trust. The link changes at every start.
+- The preview's service worker is switched off too, so offline use and push messages cannot be tried through Clickbrief.
 - Sites that require sign-in on another domain, or call their own absolute address, may not work fully through the proxy. Content inside frames cannot be picked.
 - No screenshots yet: the prompt describes objects in words, selectors and styles.
 
